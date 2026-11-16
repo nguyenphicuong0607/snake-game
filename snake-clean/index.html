@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snake Lab 2 — săn mồi có đường rút</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <span class="eyebrow">SNAKE / LAB 2.0</span>
+      <h1>Đường ngắn. Đường sống.</h1>
+      <p>Xem rắn tìm mồi, giữ đường rút và lấp kín bàn.</p>
+    </div>
+    <span id="stateBadge" class="badge">Đã tạm dừng</span>
+  </header>
+
+  <div class="layout">
+    <section aria-label="Bàn chơi">
+      <div class="board">
+        <canvas
+          id="board"
+          width="900"
+          height="900"
+          aria-label="Bàn rắn tự động"
+        ></canvas>
+
+        <div id="overlay" hidden>
+          <strong id="result"></strong>
+          <p id="resultDetail"></p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="play" class="primary">Chạy AI</button>
+        <button id="step">Đi 1 bước</button>
+        <button id="reset">Ván mới</button>
+        <button id="short">Mồi 2 giây</button>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" id="route" checked>
+        Nét đứt: chỉ đường ngắn nhất tới mồi
+      </label>
+
+      <div class="stats">
+        <div>
+          <span>Chiều dài</span>
+          <b id="length">—</b>
+        </div>
+        <div>
+          <span>Số bước</span>
+          <b id="moves">0</b>
+        </div>
+        <div>
+          <span>Đã ăn</span>
+          <b id="eaten">0</b>
+        </div>
+        <div>
+          <span>Hết giờ</span>
+          <b id="missed">0</b>
+        </div>
+      </div>
+
+      <p id="notice" role="status" class="notice">Đang nạp…</p>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <h2>Mồi còn tồn tại</h2>
+        <div class="timer">
+          <b id="left">6.0</b>
+          <span>giây</span>
+        </div>
+        <progress id="timebar" value="6" max="6"></progress>
+        <p class="hint">Về 0: mồi biến mất, mồi mới xuất hiện.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Rắn đang làm gì?</h2>
+        <strong class="mode" id="mode">Đang tính…</strong>
+        <p id="decision" class="hint"></p>
+
+        <div class="counts">
+          <div>A*<b id="astar">0</b></div>
+          <div>Đường rút<b id="recovery">0</b></div>
+          <div>Hamilton<b id="hamilton">0</b></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Ván tiếp theo</h2>
+
+        <label>
+          Kích thước
+          <select id="size">
+            <option>6</option>
+            <option>8</option>
+            <option selected>10</option>
+            <option>15</option>
+          </select>
+        </label>
+
+        <label>
+          Di chuyển
+          <select id="directions">
+            <option value="4">4 hướng: ↑ ↓ ← →</option>
+            <option value="8">8 hướng: thêm 4 đường chéo</option>
+          </select>
+        </label>
+
+        <label>
+          Mỗi mồi tồn tại (giây)
+          <input
+            type="number"
+            id="ttl"
+            min="0.5"
+            max="120"
+            step="0.5"
+            value="6"
+          >
+        </label>
+
+        <label>
+          Seed
+          <span class="muted">· để trống = ngẫu nhiên</span>
+          <input
+            type="number"
+            id="seed"
+            min="0"
+            max="4294967295"
+            step="1"
+            placeholder="Ngẫu nhiên mỗi ván"
+          >
+        </label>
+
+        <p class="hint" id="rules">
+          Map 15 × 15 sử dụng 8 hướng. Một bước chéo cũng mất một nhịp.
+        </p>
+        <p class="hint">Bấm <b>Ván mới</b> để áp dụng.</p>
+      </div>
+
+      <div class="panel">
+        <label for="speed">
+          Tốc độ: <b id="speedValue">10</b> bước/giây
+        </label>
+        <input type="range" id="speed" min="1" max="30" value="10">
+        <p class="hint">
+          Nhịp thực: <b id="actualSpeed">—</b> bước/giây
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    A* xét cả thân rắn dịch chuyển. Nét đứt hiện khi đã chứng minh được
+    số bước tối thiểu; chế độ rút lui và Hamilton không vẽ tuyến.
+    Tạm dừng cũng dừng đồng hồ mồi.
+  </footer>
+
+  <details>
+    <summary>Xem giải thích thuật toán</summary>
+    <p>
+      A* tìm đường bằng số bước thực tế. Trước khi nhận đường ăn,
+      AI kiểm tra trạng thái sau khi lớn thêm một ô và tìm đường nối
+      về vòng Hamilton. Nó có thể rời thứ tự Hamilton trong lúc săn mồi.
+      Khi chưa có kế hoạch phù hợp, rắn dùng đường rút đã kiểm tra
+      hoặc vòng Hamilton đang tương thích.
+    </p>
+    <p>
+      Đường ngắn nhất tới mồi có thể dẫn vào bẫy. Vì vậy AI có thể
+      chọn đường an toàn dài hơn hoặc bỏ mồi hết hạn. Việc nối về
+      Hamilton được kiểm tra lại khi mồi thay đổi; đây không phải
+      chứng minh thắng mọi tình huống ngẫu nhiên. Với 8 hướng,
+      va chạm xét ô đích; đi chéo qua góc được phép.
+    </p>
+  </details>
+</main>
+
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
